@@ -1,0 +1,80 @@
+{
+  "name": "@open-patterns/opf-react",
+  "version": "0.5.0",
+  "description": "React viewer for Open Pattern Format (OPF) garment patterns, and the parts to build your own",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./drawing": {
+      "types": "./dist/drawing.d.ts",
+      "import": "./dist/drawing.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit && tsc -p playbook",
+    "test": "npm run build && vitest run",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"test/**/*.{ts,tsx}\" \"playbook/**/*.{ts,tsx,css,html}\"",
+    "playbook": "vite playbook",
+    "playbook:build": "vite build playbook",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "keywords": [
+    "opf",
+    "open-pattern-format",
+    "react",
+    "viewer",
+    "sewing-pattern",
+    "garment",
+    "pattern-making"
+  ],
+  "author": "Kristian Sons",
+  "license": "Apache-2.0",
+  "homepage": "https://open-patterns.org/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/open-patterns-org/opf-react.git"
+  },
+  "bugs": "https://github.com/open-patterns-org/opf-react/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@open-patterns/opf": "^0.5.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@open-patterns/dxf2opf": "^0.5.1",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^25.9.13",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^3.2.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  }
+}

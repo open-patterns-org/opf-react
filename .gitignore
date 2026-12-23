@@ -1,0 +1,5 @@
+node_modules/
+dist/
+playbook-dist/
+*.tgz
+out/
