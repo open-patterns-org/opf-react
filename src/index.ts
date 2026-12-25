@@ -12,6 +12,8 @@ export { Pin, type PinProps } from './Pin.js';
 export { useCamera, useViewer, type CameraState, type ViewerState } from './context.js';
 
 export { describeClassification, describeSource } from './classification.js';
+export type { ElementPlace } from './locate.js';
+export type { FitOptions } from './useViewport.js';
 export { isOn, sameTarget, targetOf } from './elements.js';
 export { DEFAULT_LABELS, type LabelOverrides, type Labels } from './labels.js';
 export { sizeColor, THEME } from './theme.js';

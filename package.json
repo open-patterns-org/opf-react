@@ -1,6 +1,6 @@
 {
   "name": "@open-patterns/opf-react",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "React viewer for Open Pattern Format (OPF) garment patterns, and the parts to build your own",
   "type": "module",
   "main": "dist/index.js",

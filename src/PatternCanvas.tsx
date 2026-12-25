@@ -16,6 +16,7 @@ import type { AnyOpfDocument } from '@open-patterns/opf';
 import { CameraContext, ViewerContext, type ViewerState } from './context.js';
 import { infoAt, isOn, sameTarget, targetOf } from './elements.js';
 import { emptyBox, union, type Box, type Pt } from './geometry.js';
+import { locate, type ElementPlace } from './locate.js';
 import { mergeLabels, type LabelOverrides } from './labels.js';
 import { prepareStyle } from './prepare.js';
 import { THEME } from './theme.js';
@@ -29,7 +30,7 @@ import {
   type SelectionMode,
 } from './types.js';
 import { useControlled } from './useControlled.js';
-import { useViewport, type CameraProps } from './useViewport.js';
+import { useViewport, type CameraProps, type FitOptions } from './useViewport.js';
 
 export interface PatternCanvasProps extends CameraProps {
   /** A valid OPF document. Pass the same object as long as it does not change. */
@@ -93,11 +94,26 @@ export interface PatternCanvasProps extends CameraProps {
 
 /** What a host can tell the viewer to do, with a `ref`. */
 export interface PatternViewerHandle {
-  /** Zooms to the pieces that the targets are on, to an area in SVG coordinates, or to everything. */
-  fit: (what?: readonly ElementTarget[] | Box) => void;
+  /**
+   * Zooms to the pieces that the targets are on, to an area in SVG coordinates, or to everything. An area
+   * without a size, such as the box of a point, only moves the view.
+   */
+  fit: (what?: readonly ElementTarget[] | Box, options?: FitOptions) => void;
   /** Zooms around the middle; 2 makes everything twice as large. */
   zoomBy: (factor: number) => void;
   getCamera: () => Camera;
+  /**
+   * The area that is seen beside `fitPadding`, in SVG coordinates. `fit(area, { margin: 0 })` shows it
+   * again, in a viewer of any size; a camera shows more or less there.
+   */
+  getView: () => Box;
+  /**
+   * The element of the pattern at the `clientX` and `clientY` of an event, also below your own layers.
+   * Only elements that are shown and react to the pointer are found.
+   */
+  elementAt: (clientX: number, clientY: number) => ElementInfo | null;
+  /** Where an element is in `data`, or null when it is not there. See `locate` in `/drawing`. */
+  locate: (target: ElementTarget) => ElementPlace | null;
   /** From the `clientX` and `clientY` of an event to document coordinates. */
   toDocument: (clientX: number, clientY: number) => Pt;
   /** From document coordinates to `clientX` and `clientY`. */
@@ -199,13 +215,33 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
   }, [pattern, isShown]);
 
   const fit = useCallback(
-    (what?: readonly ElementTarget[] | Box): void => {
-      if (!what) return void fitTo(everything);
-      if ('minX' in what) return void fitTo(what);
-      fitTo(shown.filter((s) => what.some((t) => isOn(t, s))).reduce((b, s) => union(b, s.bbox), emptyBox()));
+    (what?: readonly ElementTarget[] | Box, options?: FitOptions): void => {
+      if (!what) return void fitTo(everything, options);
+      if ('minX' in what) return void fitTo(what, options);
+      const pieces = shown.filter((s) => what.some((t) => isOn(t, s)));
+      fitTo(
+        pieces.reduce((b, s) => union(b, s.bbox), emptyBox()),
+        options,
+      );
     },
     [fitTo, everything, shown],
   );
+
+  const elementAt = useCallback(
+    (clientX: number, clientY: number): ElementInfo | null => {
+      const svg = svgRef.current;
+      const root = svg?.getRootNode() as Partial<DocumentOrShadowRoot> | undefined;
+      for (const element of root?.elementsFromPoint?.(clientX, clientY) ?? []) {
+        const info = svg!.contains(element) && infoAt(element, byKey);
+        if (info) return info;
+      }
+      return null;
+    },
+    [byKey],
+  );
+  /** What a click is about. A layer can leave it to what is below. */
+  const infoOf = ({ target, clientX, clientY }: MouseEvent): ElementInfo | null =>
+    (target as Element).closest('[data-opf-through]') ? elementAt(clientX, clientY) : infoAt(target, byKey);
 
   const middle = (): Pt => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -219,6 +255,9 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
     fit,
     zoomBy,
     getCamera: () => camera,
+    getView: () => viewport.freeBox,
+    elementAt,
+    locate: (target) => locate(pattern, target),
     toDocument: viewport.toDocument,
     toClient: (point) => {
       const rect = containerRef.current?.getBoundingClientRect();
@@ -299,7 +338,7 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
   };
 
   const handleClick = (e: MouseEvent): void => {
-    const info = infoAt(e.target, byKey);
+    const info = infoOf(e);
     if (selectionMode !== 'none') {
       const target = info && targetOf(info, selectionMode);
       const add = multiSelect && (e.ctrlKey || e.metaKey || e.shiftKey);
@@ -352,6 +391,7 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
       pieceStyle,
       labels,
       fit,
+      elementAt,
       uiScale,
       keyboardShortcuts,
       containerRef,
@@ -373,6 +413,7 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
       pieceStyle,
       labels,
       fit,
+      elementAt,
       uiScale,
       keyboardShortcuts,
     ],
@@ -428,7 +469,7 @@ export const PatternCanvas = forwardRef<PatternViewerHandle, PatternCanvasProps>
             onClickCapture={handleClickCapture}
             onClick={handleClick}
             onDoubleClick={() => !measureMode && fit()}
-            onContextMenu={(e) => props.onElementContextMenu?.(infoAt(e.target, byKey), e)}
+            onContextMenu={(e) => props.onElementContextMenu?.(infoOf(e), e)}
           >
             {children}
           </svg>

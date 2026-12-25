@@ -17,6 +17,8 @@ export {
   type FlatContour,
   type Pt,
 } from './geometry.js';
+export { locate, type ElementPlace } from './locate.js';
+export type { ElementInfo, ElementTarget, ElementType } from './types.js';
 export {
   flip,
   prepareStyle,

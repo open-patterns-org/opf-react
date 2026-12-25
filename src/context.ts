@@ -3,6 +3,7 @@ import type { Box, Pt } from './geometry.js';
 import type { Labels } from './labels.js';
 import type { PreparedSnapshot, PreparedStyle } from './prepare.js';
 import type { Camera, DisplayOptions, ElementInfo, ElementTarget, PieceStyleFunction } from './types.js';
+import type { FitOptions } from './useViewport.js';
 import type { Update } from './useControlled.js';
 
 /** The state of a viewer, for layers and controls. It does not change while the view moves. */
@@ -26,8 +27,16 @@ export interface ViewerState {
   setMeasureMode: (update: Update<boolean>) => void;
   pieceStyle?: PieceStyleFunction;
   labels: Labels;
-  /** Zooms to the pieces that the targets are on, to an area in SVG coordinates, or to everything. */
-  fit: (what?: readonly ElementTarget[] | Box) => void;
+  /**
+   * Zooms to the pieces that the targets are on, to an area in SVG coordinates, or to everything. An area
+   * without a size, such as the box of a point, only moves the view.
+   */
+  fit: (what?: readonly ElementTarget[] | Box, options?: FitOptions) => void;
+  /**
+   * The element of the pattern at the `clientX` and `clientY` of an event, also below your own layers.
+   * Only elements that are shown and react to the pointer are found.
+   */
+  elementAt: (clientX: number, clientY: number) => ElementInfo | null;
   /**
    * Pixels per unit, in steps of 20 %. Divide by it to draw something at a fixed size on the screen
    * without drawing again for every bit of zoom.

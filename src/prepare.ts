@@ -75,6 +75,8 @@ export interface PreparedStitch {
   source?: Source;
   confidence?: number;
   d: string;
+  /** The line as points, in document coordinates (y up). */
+  line: Pt[];
 }
 
 /** One piece in one size. */
@@ -209,8 +211,8 @@ function addStitches(doc: OpfDocument, byPiece: PreparedSnapshot[][], scale: num
       for (const { data, stitches } of resolve(piece)) {
         const contour = resolveContour(data, ref);
         if (!contour) continue;
-        const d = pathData(range(flatten(contour, data.vertices), start, end, reversed));
-        stitches.push({ kind: 'seam', index, side, name, source, confidence, d });
+        const line = range(flatten(contour, data.vertices), start, end, reversed);
+        stitches.push({ kind: 'seam', index, side, name, source, confidence, d: pathData(line), line });
       }
     }
   });
@@ -222,7 +224,7 @@ function addStitches(doc: OpfDocument, byPiece: PreparedSnapshot[][], scale: num
       const contour = resolveContour(data, target.contour);
       if (!contour) continue;
       const line = topstitchLine(flatten(contour, data.vertices), target.start ?? 0, target.end ?? 1, offset * scale);
-      stitches.push({ kind: 'topstitch', index, name, d: pathData(line) });
+      stitches.push({ kind: 'topstitch', index, name, d: pathData(line), line });
     }
   });
 }

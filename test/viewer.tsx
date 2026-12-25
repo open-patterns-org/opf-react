@@ -477,3 +477,71 @@ describe('viewers of your own', () => {
     expect(() => renderToStaticMarkup(<PiecesLayer />)).toThrow('inside a PatternViewer');
   });
 });
+
+describe('a host', () => {
+  /** Says what is at a point, because there is no layout here. */
+  const stubPoint = (...elements: Element[]) => {
+    Object.assign(document, { elementsFromPoint: () => elements });
+  };
+  afterEach(() => {
+    delete (document as Partial<Document>).elementsFromPoint;
+  });
+
+  it('gets the view, and can show it again in a viewer of another size', () => {
+    const ref = createRef<PatternViewerHandle>();
+    const { unmount } = render(<PatternViewer ref={ref} data={doc} />);
+    act(() => ref.current!.zoomBy(3));
+    const camera = ref.current!.getCamera();
+    const view = ref.current!.getView();
+    // The panel covers a part of the 800 pixels.
+    expect((view.maxX - view.minX) * camera.scale).toBeCloseTo(WIDTH - 262);
+    act(() => ref.current!.fit());
+    act(() => ref.current!.fit(view, { margin: 0 }));
+    const again = ref.current!.getCamera();
+    for (const key of ['x', 'y', 'scale'] as const) expect(again[key]).toBeCloseTo(camera[key], 6);
+    unmount();
+
+    const other = createRef<PatternViewerHandle>();
+    render(<PatternViewer ref={other} data={doc} showControls={false} />);
+    act(() => other.current!.fit(view, { margin: 0 }));
+    const wider = other.current!.getView();
+    expect(wider.minX).toBeLessThanOrEqual(view.minX + 1e-6);
+    expect(wider.maxX).toBeGreaterThanOrEqual(view.maxX - 1e-6);
+    expect(wider.maxY - wider.minY).toBeCloseTo(view.maxY - view.minY);
+  });
+
+  it('finds the place of an element, and can go there without zooming', () => {
+    const ref = createRef<PatternViewerHandle>();
+    render(<PatternViewer ref={ref} data={doc} showControls={false} />);
+    const notch = ref.current!.locate({ type: 'notch', pieceId: 'front', size: 'M', index: 0 })!;
+    const { scale } = ref.current!.getCamera();
+    act(() => ref.current!.fit(notch.box));
+    const camera = ref.current!.getCamera();
+    expect(camera.scale).toBe(scale);
+    expect(camera.x).toBeCloseTo(notch.position.x);
+    expect(camera.y).toBeCloseTo(notch.position.y);
+    expect(ref.current!.locate({ type: 'notch', pieceId: 'front', size: 'M', index: 99 })).toBeNull();
+  });
+
+  it('gets the element below a layer, for which a click can be too', () => {
+    const ref = createRef<PatternViewerHandle>();
+    const onElementClick = vi.fn();
+    const onSelectionChange = vi.fn();
+    const { container } = render(
+      <PatternViewer ref={ref} data={doc} selectionMode="element" {...{ onElementClick, onSelectionChange }}>
+        <rect data-testid="opaque" />
+        <rect data-testid="through" data-opf-through="" />
+      </PatternViewer>,
+    );
+    const notch = hit(container, '0 M|notch|0|');
+    stubPoint(document.body, screen.getByTestId('through'), notch, hit(container, '0 M|piece||'));
+    expect(ref.current!.elementAt(1, 1)).toMatchObject({ type: 'notch', pieceId: 'front', size: 'M', index: 0 });
+    fireEvent.click(screen.getByTestId('through'));
+    expect(onElementClick.mock.lastCall![0]).toMatchObject({ type: 'notch', index: 0 });
+    expect(onSelectionChange).toHaveBeenLastCalledWith([expect.objectContaining({ type: 'notch', size: 'M' })]);
+    fireEvent.click(screen.getByTestId('opaque'));
+    expect(onElementClick.mock.lastCall![0]).toBeNull();
+    stubPoint(document.body);
+    expect(ref.current!.elementAt(1, 1)).toBeNull();
+  });
+});

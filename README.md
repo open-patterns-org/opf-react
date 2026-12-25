@@ -70,7 +70,17 @@ Pass the value to keep the state yourself, or leave it out and only listen to th
 | `fitPadding` | Space in pixels that "fit" leaves free, such as for a toolbar |
 | `documentKey` | For editors: a new `data` with the same key keeps the view, the sizes and the selection |
 
-A `ref` gives you `fit()`, which takes targets or an area too, `zoomBy()`, `getCamera()`, `toDocument()` and `toClient()`.
+With a `ref`, you can tell and ask the viewer more:
+
+| Method | |
+| --- | --- |
+| `fit(what?, { margin }?)` | Zooms to the pieces of targets, to an area, or to everything |
+| `zoomBy(factor)` | Zooms around the middle |
+| `getCamera()` | The point in the middle and the scale |
+| `getView()` | The area that is seen. `fit(area, { margin: 0 })` shows it again, in a viewer of any size |
+| `elementAt(clientX, clientY)` | The element there, also below your own layers |
+| `locate(target)` | The `position` and the `box` of an element, or `null` when it is not in the document |
+| `toDocument()`, `toClient()` | Between the page and document coordinates |
 
 ### Naming elements
 
@@ -81,6 +91,8 @@ An `ElementTarget` says which elements you mean, and what you leave out matches 
 { type: 'notch', pieceId: 'front', size: 'M', index: 0 }
 { type: 'seam', index: 3 } // both sides
 ```
+
+The `index` is the place in the array of the document, so it can mean another notch after an edit. When you store a target, store the `position` too, and compare it with that of `locate()` later.
 
 Pieces without an `id` are named by `pieceIndex`. The `ElementInfo` of an event can be used as a target for exactly that element in that size; `targetOf(info)` is what a click selects.
 
@@ -114,7 +126,7 @@ The colors of sizes and of element types carry meaning and stay the same in all 
 | `useViewer()` | The state and what changes it. It does not change while the view moves |
 | `useCamera()` | The position of the view, which changes with every move |
 
-A layer can handle its own events. Call `stopPropagation()` on a click that should not select what is below it.
+A layer can handle its own events. A click on it is a click beside the pattern. Call `stopPropagation()` when the viewer should not hear of it, or give the element the attribute `data-opf-through` when the click is for what is below.
 
 `@open-patterns/opf-react/drawing` has the functions that turn a document into SVG paths. They do not need React.
 
@@ -122,8 +134,8 @@ A layer can handle its own events. Call `stopPropagation()` on a click that shou
 
 OPF documents have y pointing up, and SVG has it pointing down:
 
-- **Layers draw SVG**, so y points down: `children`, `extent`, and everything from `/drawing` and `useViewer().pattern`. Use `flip` to convert a point.
-- **Everything else is as in the document**: `camera`, `Pin`, `ElementInfo.position`, `toDocument`, `toClient` and `toViewer`.
+- **Layers draw SVG**, so y points down: `children`, areas such as `extent`, `getView()` and the `box` of `locate()`, and everything from `/drawing` and `useViewer().pattern` that does not say otherwise. Use `flip` to convert a point.
+- **Everything else is as in the document**: `camera`, `Pin`, the `position` of `ElementInfo` and `locate()`, `toDocument`, `toClient` and `toViewer`.
 
 ## Versions
 

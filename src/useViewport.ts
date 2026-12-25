@@ -4,13 +4,20 @@ import { boxValid, type Box, type Pt } from './geometry.js';
 import type { Camera } from './types.js';
 import { useControlled } from './useControlled.js';
 
-/** Part of the viewer that the pattern fills after "fit". */
-const FIT = 0.92;
+/** Part of the viewer that "fit" leaves free. */
+const MARGIN = 0.08;
+
+export interface FitOptions {
+  /** The part of the viewer that stays free around it, from 0 to 1. Default 0.08. */
+  margin?: number;
+}
 
 export interface Viewport extends CameraState {
   /** The part of the drawing that is seen, for the SVG. */
   viewBox: Box;
-  fitTo: (box: Box) => Camera | undefined;
+  /** The part that `fitPadding` leaves, which `fitTo` without a margin restores. */
+  freeBox: Box;
+  fitTo: (box: Box, options?: FitOptions) => Camera | undefined;
   panBy: (dx: number, dy: number) => void;
   zoomAt: (clientX: number, clientY: number, factor: number) => void;
 }
@@ -63,18 +70,23 @@ export function useViewport(
   const [padTop, padBottom] = top + bottom > height / 2 ? [0, 0] : [top, bottom];
 
   const scaleFor = useCallback(
-    (box: Box): number => {
+    (box: Box, margin = MARGIN): number => {
       const w = Math.max(box.maxX - box.minX, 1e-6);
       const h = Math.max(box.maxY - box.minY, 1e-6);
-      return Math.min((width - padLeft - padRight) / w, (height - padTop - padBottom) / h) * FIT;
+      return Math.min((width - padLeft - padRight) / w, (height - padTop - padBottom) / h) * (1 - margin);
     },
     [width, height, padLeft, padRight, padTop, padBottom],
   );
 
+  const latestCamera = useRef(camera);
+  latestCamera.current = camera;
+
   const fitTo = useCallback(
-    (box: Box): Camera | undefined => {
+    (box: Box, { margin }: FitOptions = {}): Camera | undefined => {
       if (!boxValid(box)) return undefined;
-      const scale = scaleFor(box);
+      // Something without a size, such as a point, says where to look but not how closely.
+      const isPoint = Math.max(box.maxX - box.minX, box.maxY - box.minY) < 1e-6;
+      const scale = isPoint ? latestCamera.current.scale : scaleFor(box, margin);
       const next = {
         x: (box.minX + box.maxX + (padRight - padLeft) / scale) / 2,
         y: 0 - (box.minY + box.maxY + (padBottom - padTop) / scale) / 2,
@@ -92,8 +104,6 @@ export function useViewport(
     key: controlled || defaultCamera ? fitKey : null,
   });
   const space = [width, height, padLeft, padRight, padTop, padBottom].join(' ');
-  const latestCamera = useRef(camera);
-  latestCamera.current = camera;
   useEffect(() => {
     if (width <= 1) return;
     const { key, space: before, camera: last } = fitted.current;
@@ -138,6 +148,12 @@ export function useViewport(
       width,
       height,
       viewBox: { minX: x - w, minY: -y - h, maxX: x + w, maxY: -y + h },
+      freeBox: {
+        minX: x - w + padLeft / scale,
+        minY: -y - h + padTop / scale,
+        maxX: x + w - padRight / scale,
+        maxY: -y + h - padBottom / scale,
+      },
       toViewer: (p) => ({ x: width / 2 + (p.x - x) * scale, y: height / 2 - (p.y - y) * scale }),
       toDocument: (clientX, clientY) => {
         const p = fromMiddle(clientX, clientY);
@@ -147,5 +163,5 @@ export function useViewport(
       panBy,
       zoomAt,
     };
-  }, [camera, width, height, fromMiddle, fitTo, panBy, zoomAt]);
+  }, [camera, width, height, padLeft, padRight, padTop, padBottom, fromMiddle, fitTo, panBy, zoomAt]);
 }
