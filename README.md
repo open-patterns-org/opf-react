@@ -27,7 +27,7 @@ The viewer fills its parent element, which needs a height. `data` is a valid OPF
 
 Drag to pan, and scroll or pinch to zoom. Keys: `F` fits the pattern, `M` measures, `+` and `-` zoom, the arrows pan, `Esc` clears.
 
-The **playbook** in [`playbook/`](playbook/examples) has a running example for everything below: `npm run playbook`.
+The **[playbook](https://open-patterns-org.github.io/opf-react/)** has live examples with their code: your own controls, selection, themes, layers, comments and opening files. Their source is in [`playbook/`](playbook/examples).
 
 ## Properties
 
